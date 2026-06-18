@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Диаграмма Ганта — декомпозиция стратегии</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1e2530; --muted:#7b8694;
+    --line:#e6e9ee; --weekend:#f0f2f5; --today:#e23b4e;
+    --day:18px; --rowh:30px; --labelw:300px;
+    --font:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:13px;line-height:1.4}
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 22px 60px}
+  h1{font-size:20px;font-weight:650;letter-spacing:-.01em;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 18px}
+  .legend span{display:inline-flex;align-items:center;gap:7px;color:var(--ink);font-size:12.5px}
+  .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .scroll{overflow-x:auto}
+  .chart{position:relative;min-width:max-content}
+  /* header row */
+  .timeline{display:flex;position:sticky;top:0;z-index:5;background:var(--panel)}
+  .corner{width:var(--labelw);min-width:var(--labelw);border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+          display:flex;align-items:flex-end;padding:6px 14px 6px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .months{position:relative}
+  .monthrow{display:flex;height:22px;border-bottom:1px solid var(--line)}
+  .mlabel{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;
+          display:flex;align-items:center;padding-left:8px;border-right:1px solid var(--line)}
+  .dayrow{display:flex;height:24px;border-bottom:1px solid var(--line)}
+  .dcell{width:var(--day);min-width:var(--day);font-size:9.5px;color:var(--muted);text-align:center;
+         display:flex;align-items:center;justify-content:center;border-right:1px solid #eef0f3}
+  .dcell.we{background:var(--weekend)}
+  /* body */
+  .body{position:relative}
+  .grow{display:flex;border-bottom:1px solid var(--line);min-height:var(--rowh)}
+  .glabel{width:var(--labelw);min-width:var(--labelw);border-right:1px solid var(--line);
+          padding:5px 14px 5px;display:flex;flex-direction:column;justify-content:center}
+  .glabel .lab{font-size:12.5px;color:var(--ink)}
+  .glabel .nap{font-size:10px;color:var(--muted);margin-bottom:1px}
+  .track{position:relative;flex:1}
+  .track .we{position:absolute;top:0;bottom:0;background:var(--weekend)}
+  .bar{position:absolute;height:16px;top:50%;transform:translateY(-50%);border-radius:5px;
+       display:flex;align-items:center;padding:0 7px;color:#fff;font-size:10.5px;font-weight:500;
+       white-space:nowrap;overflow:hidden;cursor:default;box-shadow:0 1px 2px rgba(20,30,50,.12);transition:filter .12s}
+  .bar:hover{filter:brightness(1.08)}
+  /* stream band */
+  .band{display:flex;align-items:center;gap:8px;background:#fbfcfd;border-bottom:1px solid var(--line);
+        padding:7px 14px;font-weight:650;font-size:12.5px;position:relative}
+  .band i{width:11px;height:11px;border-radius:3px}
+  .band .cnt{color:var(--muted);font-weight:400;font-size:11px;margin-left:2px}
+  /* today line */
+  .today{position:absolute;top:0;bottom:0;width:2px;background:var(--today);z-index:6;pointer-events:none}
+  .today b{position:absolute;top:50px;left:4px;background:var(--today);color:#fff;font-size:9px;font-weight:600;
+           padding:1px 5px;border-radius:4px;white-space:nowrap}
+  /* load strip */
+  .load{display:flex;border-top:2px solid var(--line)}
+  .load .glabel{justify-content:center}
+  .lcells{position:relative;flex:1;display:flex}
+  .lc{width:var(--day);min-width:var(--day);border-right:1px solid #eef0f3;display:flex;align-items:flex-end;justify-content:center}
+  .lc .fill{width:60%;border-radius:2px 2px 0 0;background:#334155}
+  .lc.we{background:var(--weekend)}
+  .lc small{position:absolute}
+  .tip{position:fixed;z-index:50;background:#1e2530;color:#fff;font-size:11.5px;line-height:1.45;
+       padding:8px 10px;border-radius:8px;max-width:260px;pointer-events:none;opacity:0;transition:opacity .1s;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  .tip b{font-weight:600}
+  .tip .d{color:#aab4c2;font-size:10.5px;margin-top:3px}
+  .foot{color:var(--muted);font-size:11.5px;margin-top:14px}
+  @media(max-width:640px){:root{--labelw:160px;--day:15px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Декомпозиция стратегии — общая картина</h1>
+  <p class="sub" id="sub"></p>
+  <div class="legend" id="legend"></div>
+  <div class="card scroll">
+    <div class="chart" id="chart"></div>
+  </div>
+  <p class="foot">Полоса снизу — загрузка: сколько этапов идёт параллельно в каждый день. Серый — 1–2, оранжевый — 3, красный — 4 и больше (пик). Наведите на отрезок для деталей.</p>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+const DATA = [{"name": "Реферальная программа", "color": "#2563eb", "rows": [{"napr": "Запуск реферальной программы для действующих клиентов", "label": "Собрать данные", "start": "2026-06-22", "end": "2026-06-26"}, {"napr": "Запуск реферальной программы для действующих клиентов", "label": "Разработка механики программы", "start": "2026-06-29", "end": "2026-06-30"}, {"napr": "Запуск реферальной программы для действующих клиентов", "label": "Подготовка инфраструктуры", "start": "2026-07-01", "end": "2026-07-10"}, {"napr": "Запуск реферальной программы для действующих клиентов", "label": "Маркетинговые креативы", "start": "2026-07-13", "end": "2026-07-17"}, {"napr": "Запуск реферальной программы для действующих клиентов", "label": "Запуск", "start": "2026-07-20", "end": "2026-07-22"}, {"napr": "Запуск реферальной программы для действующих клиентов", "label": "Сбор данных", "start": "2026-08-03", "end": "2026-08-05"}, {"napr": "Запуск реферальной программы для действующих клиентов", "label": "Корректировка программы", "start": "2026-08-06", "end": "2026-08-07"}]}, {"name": "ABM", "color": "#0d9488", "rows": [{"napr": "Account-based marketing", "label": "Аудит текущего процесса ABM", "start": "2026-06-22", "end": "2026-06-24"}, {"napr": "Account-based marketing", "label": "Формализация ICP-критериев", "start": "2026-06-25", "end": "2026-06-26"}, {"napr": "Account-based marketing", "label": "Формирование модели приоритизации", "start": "2026-06-29", "end": "2026-07-01"}, {"napr": "Account-based marketing", "label": "Сбор базы компаний", "start": "2026-07-02", "end": "2026-07-10"}, {"napr": "Account-based marketing", "label": "Обогащение данных", "start": "2026-07-13", "end": "2026-07-17"}]}, {"name": "Реактивация базы лидов", "color": "#d97706", "rows": [{"napr": "Сбор базы лидов", "label": "Подготовка и объединение данных", "start": "2026-06-23", "end": "2026-06-26"}, {"napr": "Сбор базы лидов", "label": "Объединение баз", "start": "2026-06-26", "end": "2026-07-01"}, {"napr": "Сбор базы лидов", "label": "Сегментация базы", "start": "2026-07-02", "end": "2026-07-08"}, {"napr": "Ретаргетинг", "label": "Подготовка аудиторий", "start": "2026-07-09", "end": "2026-07-15"}, {"napr": "Ретаргетинг", "label": "Подготовка креативов", "start": "2026-07-16", "end": "2026-07-24"}, {"napr": "Ретаргетинг", "label": "Настройка кампаний", "start": "2026-07-27", "end": "2026-07-28"}, {"napr": "Email-реактивация", "label": "Определение сценариев", "start": "2026-07-02", "end": "2026-07-06"}, {"napr": "Email-реактивация", "label": "Формирование цепочек по сегментам", "start": "2026-07-07", "end": "2026-07-15"}, {"napr": "Email-реактивация", "label": "Подготовка контента", "start": "2026-07-16", "end": "2026-07-24"}, {"napr": "Email-реактивация", "label": "Настройка автоматизации", "start": "2026-07-27", "end": "2026-07-28"}, {"napr": "Запуск и оптимизация", "label": "Техническое тестирование", "start": "2026-07-29", "end": "2026-07-29"}, {"napr": "Запуск и оптимизация", "label": "Запуск первой волны", "start": "2026-07-29", "end": "2026-07-31"}, {"napr": "Запуск и оптимизация", "label": "Анализ результатов", "start": "2026-08-03", "end": "2026-08-07"}, {"napr": "Запуск и оптимизация", "label": "Корректировка программы", "start": "2026-08-05", "end": "2026-08-12"}]}, {"name": "Контентная матрица", "color": "#9333ea", "rows": [{"napr": "Аудит текущего контента", "label": "Изучение текущего процесса", "start": "2026-06-17", "end": "2026-06-17"}, {"napr": "Аудит текущего контента", "label": "Инвентаризация существующих материалов", "start": "2026-06-18", "end": "2026-06-19"}, {"napr": "Аудит текущего контента", "label": "Анализ эффективности", "start": "2026-06-22", "end": "2026-06-22"}, {"napr": "Исследование аудитории", "label": "Сбор вопросов аудитории", "start": "2026-06-23", "end": "2026-06-26"}, {"napr": "Построение контентной матрицы", "label": "Определение тематических кластеров", "start": "2026-06-25", "end": "2026-06-25"}, {"napr": "Построение контентной матрицы", "label": "Построение матрицы по уровням осведомлённости", "start": "2026-06-29", "end": "2026-06-30"}, {"napr": "Приоритизация тем", "label": "Оценка потенциала тем", "start": "2026-07-01", "end": "2026-07-03"}, {"napr": "Приоритизация тем", "label": "Выбор тем на ближайший квартал", "start": "2026-07-06", "end": "2026-07-07"}, {"napr": "Планирование производства", "label": "Определить форматы", "start": "2026-07-06", "end": "2026-07-09"}, {"napr": "Планирование производства", "label": "Назначение владельцев процесса", "start": "2026-07-10", "end": "2026-07-10"}]}];
+const DAY = 18;
+const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const MONTHN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MS = 86400000;
+
+let min=null,max=null;
+DATA.forEach(s=>s.rows.forEach(r=>{
+  const a=new Date(r.start),b=new Date(r.end);
+  if(!min||a<min)min=a; if(!max||b>max)max=b;
+}));
+// pad a couple days each side
+min=new Date(min); max=new Date(max);
+const total=Math.round((max-min)/MS)+1;
+const dayIndex=d=>Math.round((new Date(d)-min)/MS);
+const fmt=d=>{d=new Date(d);return d.getDate()+' '+MONTHS[d.getMonth()];};
+
+document.getElementById('sub').textContent =
+  fmt(min)+' — '+fmt(max)+' · '+DATA.reduce((n,s)=>n+s.rows.length,0)+' этапов в '+DATA.length+' направлениях';
+
+// legend
+const lg=document.getElementById('legend');
+DATA.forEach(s=>{const e=document.createElement('span');e.innerHTML='<i style="background:'+s.color+'"></i>'+s.name;lg.appendChild(e);});
+
+const chart=document.getElementById('chart');
+const W=total*DAY;
+
+function weekendDivs(){
+  let h='';
+  for(let i=0;i<total;i++){
+    const d=new Date(min.getTime()+i*MS); const wd=d.getDay();
+    if(wd===0||wd===6) h+='<div class="we" style="left:'+(i*DAY)+'px;width:'+DAY+'px"></div>';
+  }
+  return h;
+}
+
+// ---- header
+let head='<div class="timeline"><div class="corner">Направление / этап</div><div class="months"><div class="monthrow">';
+// month segments
+let i=0;
+while(i<total){
+  const d=new Date(min.getTime()+i*MS); const m=d.getMonth(); let span=0;
+  while(i+span<total && new Date(min.getTime()+(i+span)*MS).getMonth()===m) span++;
+  head+='<div class="mlabel" style="width:'+(span*DAY)+'px;min-width:'+(span*DAY)+'px">'+MONTHN[m]+'</div>';
+  i+=span;
+}
+head+='</div><div class="dayrow">';
+for(let i=0;i<total;i++){
+  const d=new Date(min.getTime()+i*MS); const we=(d.getDay()===0||d.getDay()===6)?' we':'';
+  head+='<div class="dcell'+we+'">'+d.getDate()+'</div>';
+}
+head+='</div></div></div>';
+chart.innerHTML=head;
+
+// ---- body
+const body=document.createElement('div'); body.className='body';
+const today=new Date(); today.setHours(0,0,0,0);
+const tIdx=dayIndex(today);
+
+DATA.forEach(s=>{
+  const band=document.createElement('div'); band.className='band';
+  band.innerHTML='<i style="background:'+s.color+'"></i>'+s.name+'<span class="cnt">· '+s.rows.length+' этапов</span>';
+  body.appendChild(band);
+  let lastNap=null;
+  s.rows.forEach(r=>{
+    const row=document.createElement('div'); row.className='grow';
+    const napHtml = (r.napr && r.napr!==s.name && r.napr!==lastNap) ? '<span class="nap">'+r.napr+'</span>' : '';
+    lastNap=r.napr;
+    const start=dayIndex(r.start), len=dayIndex(r.end)-dayIndex(r.start)+1;
+    const dur=Math.round((new Date(r.end)-new Date(r.start))/MS)+1;
+    row.innerHTML='<div class="glabel">'+napHtml+'<span class="lab">'+r.label+'</span></div>'+
+      '<div class="track" style="width:'+W+'px">'+weekendDivs()+
+      '<div class="bar" style="left:'+(start*DAY)+'px;width:'+(len*DAY-3)+'px;background:'+s.color+'" '+
+      'data-l="'+encodeURIComponent(r.label)+'" data-s="'+r.start+'" data-e="'+r.end+'" data-d="'+dur+'" data-n="'+encodeURIComponent(r.napr||'')+'">'+
+      (len>=3?r.label:'')+'</div></div>';
+    body.appendChild(row);
+  });
+});
+chart.appendChild(body);
+
+// ---- load strip
+const counts=new Array(total).fill(0);
+DATA.forEach(s=>s.rows.forEach(r=>{for(let i=dayIndex(r.start);i<=dayIndex(r.end);i++)counts[i]++;}));
+const maxc=Math.max(...counts,1);
+const load=document.createElement('div'); load.className='load';
+let lc='<div class="lcells" style="width:'+W+'px">';
+for(let i=0;i<total;i++){
+  const d=new Date(min.getTime()+i*MS); const we=(d.getDay()===0||d.getDay()===6)?' we':'';
+  const h=counts[i]?(8+counts[i]/maxc*16):0;
+  const shade = counts[i]>=4?'#b91c1c':counts[i]===3?'#d97706':counts[i]>0?'#334155':'transparent';
+  lc+='<div class="lc'+we+'" title="'+d.getDate()+' '+MONTHS[d.getMonth()]+': '+counts[i]+' этап(ов)">'+
+      (counts[i]?'<span class="fill" style="height:'+h+'px;background:'+shade+'"></span>':'')+'</div>';
+}
+lc+='</div>';
+load.innerHTML='<div class="glabel"><span class="lab" style="font-weight:600">Загрузка по дням</span></div>'+lc;
+chart.appendChild(load);
+
+// today marker (only if within range)
+if(tIdx>=0 && tIdx<total){
+  const t=document.createElement('div'); t.className='today';
+  t.style.left='calc(var(--labelw) + '+(tIdx*DAY)+'px)';
+  t.innerHTML='<b>сегодня</b>';
+  chart.appendChild(t);
+}
+
+// tooltip
+const tip=document.getElementById('tip');
+chart.addEventListener('mousemove',e=>{
+  const bar=e.target.closest('.bar');
+  if(!bar){tip.style.opacity=0;return;}
+  const nap=decodeURIComponent(bar.dataset.n);
+  tip.innerHTML='<b>'+decodeURIComponent(bar.dataset.l)+'</b>'+(nap?'<br><span style="color:#aab4c2">'+nap+'</span>':'')+
+    '<div class="d">'+fmt(bar.dataset.s)+' — '+fmt(bar.dataset.e)+' · '+bar.dataset.d+' дн.</div>';
+  tip.style.opacity=1;
+  let x=e.clientX+14, y=e.clientY+14;
+  if(x+260>window.innerWidth)x=e.clientX-274;
+  tip.style.left=x+'px'; tip.style.top=y+'px';
+});
+</script>
+</body>
+</html>
